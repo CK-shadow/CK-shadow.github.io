@@ -1,0 +1,422 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>学架构也可以很有趣：扛流量与提性能 | Simon 的书柜</title><meta name="author" content="Simon"><meta name="copyright" content="Simon"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="没有扛不住的流量单体架构的流量瓶颈系统扩展性要应对的变化里，流量变化需要单独看：功能划分再清晰，请求量一上来，系统仍可能整体变慢甚至不可用。很多系统初期采用最简单的形态：请求 → ALL-IN-ONE 应用（单台或少量几台）→ 单个数据库。结构简单，能跑就行；流量逐步变大后，问题往往集中暴露为下面三类 应用服务器扛不住了 所有接口、所有业务逻辑都挤在同一台（或同一组）应用进程里，流量接近上限时，瓶">
+<meta property="og:type" content="article">
+<meta property="og:title" content="学架构也可以很有趣：扛流量与提性能">
+<meta property="og:url" content="http://yoursite.com/2026/09/20/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/index.html">
+<meta property="og:site_name" content="Simon 的书柜">
+<meta property="og:description" content="没有扛不住的流量单体架构的流量瓶颈系统扩展性要应对的变化里，流量变化需要单独看：功能划分再清晰，请求量一上来，系统仍可能整体变慢甚至不可用。很多系统初期采用最简单的形态：请求 → ALL-IN-ONE 应用（单台或少量几台）→ 单个数据库。结构简单，能跑就行；流量逐步变大后，问题往往集中暴露为下面三类 应用服务器扛不住了 所有接口、所有业务逻辑都挤在同一台（或同一组）应用进程里，流量接近上限时，瓶">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/preview.jpg">
+<meta property="article:published_time" content="2026-09-19T16:10:58.000Z">
+<meta property="article:modified_time" content="2026-12-19T02:01:49.437Z">
+<meta property="article:author" content="Simon">
+<meta property="article:tag" content="系统架构与设计">
+<meta property="article:tag" content="高并发">
+<meta property="article:tag" content="高可用">
+<meta property="article:tag" content="最佳实践">
+<meta property="article:tag" content="缓存">
+<meta property="article:tag" content="学架构也可以很有趣">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/preview.jpg"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "学架构也可以很有趣：扛流量与提性能",
+  "url": "http://yoursite.com/2026/09/20/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/",
+  "image": "https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/preview.jpg",
+  "datePublished": "2026-09-19T16:10:58.000Z",
+  "dateModified": "2026-12-19T02:01:49.437Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "Simon",
+      "url": "http://yoursite.com"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/img/favicon.png"><link rel="canonical" href="http://yoursite.com/2026/09/20/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css?v=5.5.5"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.2.0/css/all.min.css"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!false && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          theme === 'dark' ? activateDarkMode() : theme === 'light' ? activateLightMode() : null
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: undefined,
+  translate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.13.0/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '学架构也可以很有趣：扛流量与提性能',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><meta name="generator" content="Hexo 7.2.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E5%B7%A5%E5%85%B7/%E5%8D%9A%E5%AE%A2/%E5%8D%9A%E5%AE%A2%E5%9B%BE%E7%89%87/v2-bd12bc8dfb61abe313ad48b907c5da94_720w.webp" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">75</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">80</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">11</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 时间轴</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url(https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/preview.jpg);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Simon 的书柜</span></a><a class="nav-page-title" href="/"><span class="site-name">学架构也可以很有趣：扛流量与提性能</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 时间轴</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">学架构也可以很有趣：扛流量与提性能</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-09-19T16:10:58.000Z" title="发表于 2026-09-20 00:10:58">2026-09-20</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-19T02:01:49.437Z" title="更新于 2026-12-19 10:01:49">2026-12-19</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/">系统架构与设计</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><h1 id="没有扛不住的流量"><a href="#没有扛不住的流量" class="headerlink" title="没有扛不住的流量"></a>没有扛不住的流量</h1><h2 id="单体架构的流量瓶颈"><a href="#单体架构的流量瓶颈" class="headerlink" title="单体架构的流量瓶颈"></a>单体架构的流量瓶颈</h2><p>系统扩展性要应对的变化里，流量变化需要单独看：功能划分再清晰，请求量一上来，系统仍可能整体变慢甚至不可用。很多系统初期采用最简单的形态：请求 → ALL-IN-ONE 应用（单台或少量几台）→ 单个数据库。结构简单，能跑就行；流量逐步变大后，问题往往集中暴露为下面三类</p>
+<p><strong>应用服务器扛不住了</strong></p>
+<p>所有接口、所有业务逻辑都挤在同一台（或同一组）应用进程里，流量接近上限时，瓶颈可能来自硬件，也可能来自运行时环境</p>
+<p>硬件侧常见的是 CPU 打满、内存不足、网卡带宽吃紧，CPU、内存、带宽任一先到上限，响应就会变慢或超时</p>
+<p>运行时环境侧包括：操作系统句柄数、进程&#x2F;线程数到顶；JVM 堆内存过小，导致频繁 GC 或 OOM；线程池队列塞满后拒绝请求等。这类问题有时加机器就能缓解，有时要先调整线程池、堆、连接数等参数，否则扩容效果不明显</p>
+<p><strong>数据库扛不住了</strong></p>
+<p>应用之后，压力往往落到数据库上，瓶颈同样分几层</p>
+<p>硬件上除了 CPU、内存、网卡，磁盘 I&#x2F;O 经常是数据库场景的主要瓶颈，写日志、刷脏页、大查询都会占用大量磁盘 I&#x2F;O。运行时上除了 OS 句柄、进程线程，还要看数据库连接池：池过小，应用会阻塞等待连接；池过大，又可能把数据库本身压垮</p>
+<p><strong>接口相互影响</strong></p>
+<p>第三类问题是前两类的叠加结果。应用和数据库的资源都是共享的，没有隔离时，一个热点接口或一批慢 SQL 就会占满 CPU、连接和 I&#x2F;O，其他本来正常的接口也会被拖慢甚至超时。根源不在某个接口的实现，而在于各接口共享同一批资源、彼此没有隔离；即使仍是单体，也能通过线程池隔离、按接口限流等方式减轻这种影响</p>
+<hr>
+<h2 id="应对思路：挡与扛"><a href="#应对思路：挡与扛" class="headerlink" title="应对思路：挡与扛"></a>应对思路：挡与扛</h2><p>认清流量瓶颈之后，应对手段可以分成两类：挡和扛。挡负责减少进入系统的压力，扛负责抬高系统能承受的上限，两者通常同时使用</p>
+<p><strong>挡：减少进入核心链路的压力</strong></p>
+<p>挡是在入口或链路上拦截、削减、降级，减轻系统压力：</p>
+<ul>
+<li><p>恶意流量拦截：爬虫、攻击、刷单等，能挡在门外就不进核心链路</p>
+</li>
+<li><p>无效流量拦截：重复请求、明显不合法参数、未登录访问等，尽早返回</p>
+</li>
+<li><p>有效流量的暂时降级：高峰时关闭非核心功能、返回兜底数据，保证主链路可用</p>
+</li>
+</ul>
+<p>限流、验证码、降级开关都属于「挡」。熔断作用在调用下游的一侧，防止下游故障拖垮自身，也可以归到这一类。挡能争取时间、保住稳定，但不能代替应用和数据库本身的容量；核心能力不够时，挡得再严，结果也只是大量有效请求被拒绝</p>
+<p><strong>扛：持续提升服务能力</strong></p>
+<p>扛是把系统能处理的流量上限抬上去，手段是加机器、拆服务、分数据，目标是让吞吐随资源增加而提高，同时把延迟控制住。这三种手段可以用《架构即未来》中的 AKF 扩展立方体来归类</p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261213223707147.png" alt="image-20261213223707147"></p>
+<p>X 轴 — 水平扩展：服务的复制 同一套应用多实例部署，前面加负载均衡，把请求分摊到多台机器。它解决的是应用服务器在硬件和线程池上触顶的问题，也是多数团队最先做的扩容。前提是服务无状态，Session、本地缓存这类状态要外置。应用扩容以后，所有实例仍连同一个库，压力会集中到数据库上</p>
+<p>Y 轴 — 垂直拆分：服务的分割 按职责或功能拆成多个服务（订单、商品、用户等），让不同业务不再争抢同一个进程的资源，减轻接口之间的相互影响。如果只拆服务、数据库仍然共用，相互影响还会在数据库层出现，所以通常要按领域把库一起拆开。落到架构上，就是微服务或服务分组</p>
+<p>Z 轴 — 单元化：数据与服务分区 把数据和流量按规则分片（比如按用户 ID、地域划分），每片只处理一部分用户的请求，以此突破单库、单集群的上限。单元化是更进一步的落地形式：把服务和数据按同样的规则一起划进独立的单元。Z 轴复杂度最高，要处理分片路由、跨分片查询和数据迁移，通常在 X 轴和 Y 轴都不够用时才引入</p>
+<hr>
+<h2 id="水平扩展"><a href="#水平扩展" class="headerlink" title="水平扩展"></a>水平扩展</h2><p>水平扩展通过加机器、复制同一套应用服务提高吞吐，对应 AKF 的 X 轴。只加实例还不够，还需要负载均衡和无状态设计配合：前者负责把流量分到各实例，并通过健康检查摘除故障节点；后者保证任意实例都能处理任意请求</p>
+<p><strong>负载均衡</strong></p>
+<p>负载均衡按策略把流量分到不同机器。可按硬件配置、当前负载、响应时间 RT 等加权</p>
+<p>生产环境的策略通常偏简单，以轮询、加权轮询、最少连接为主，原因包括：复杂策略增加负载均衡自身开销；行为难预估、难排障；机器多为同构配置，均分便于容量评估与替换。</p>
+<p>常见手段概览：</p>
+<ul>
+<li><p>DNS：同一域名配置多条 A 记录，或由 DNS 服务商按地域、线路返回不同 IP。实现简单，但受缓存 TTL 影响，变更生效有延迟，健康检查能力也弱</p>
+</li>
+<li><p>Nginx（七层）：<code>upstream</code> 配置后端与权重，<code>proxy_pass</code> 转发并传递 <code>Host</code>、<code>X-Real-IP</code> 等</p>
+</li>
+<li><p>LVS（四层）：内核转发 + <code>ipvsadm</code> 配置 VIP 与 Real Server；常配合 Keepalived 做高可用</p>
+</li>
+<li><p>注册中心（客户端负载）：Eureka、Nacos、ZooKeeper、Consul 等——提供方注册，消费方拉取实例后客户端选节点调用</p>
+</li>
+</ul>
+<p><strong>典型 Web 的三道分流</strong></p>
+<p>一个请求通常经过三道分流：DNS 把用户分到不同的入口 IP；反向代理把入口流量分到网关的多台机器；内部服务之间通过注册中心发现实例，由调用方在客户端选择节点。越靠外层，分流越粗、配置越静态；越靠内层，越能感知实例的上下线</p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261213224836302.png" alt="image-20261213224836302"></p>
+<p><strong>无状态设计</strong></p>
+<p>无状态设计指每个请求可分配到任意一台应用服务器，不依赖固定节点。</p>
+<p>有状态绑本地的后果：第一次请求把数据写入机器 1 的本地缓存或磁盘，第二次分到机器 2 时访问失败。会话粘滞（sticky session）可以临时绕开这个问题，但节点一宕机，会话就会丢失，流量分布也会不均，只适合作为过渡方案</p>
+<p>思路 1：在机器间复制或拆分数据 扩容机器 2、3，对缓存做拆分或同步，对磁盘数据做拆分或同步。需处理复制一致性、成本；拆分后的路由与数据均分；复制或拆分的效率，而且每个分片还要单独解决可靠性，整体复杂度高；分片后单点可靠性需另建方案</p>
+<p>思路 2：数据服务中心化 应用从 1 台扩到多台，流量经负载均衡均分；数据库、缓存、文件改为中心化服务，所有应用实例访问同一套存储；底层配置高可用与扩容。无状态设计通常按此方式落地：状态在 DB &#x2F; Redis &#x2F; 对象存储，不在应用进程内。代价是压力和单点风险都转移到了共享存储上，它的高可用与扩容要单独设计</p>
+<hr>
+<h2 id="垂直拆分"><a href="#垂直拆分" class="headerlink" title="垂直拆分"></a>垂直拆分</h2><p>垂直拆分是把一个应用按业务职责拆成多个独立服务，对应 AKF 的 Y 轴</p>
+<p><strong>水平扩展的局限</strong></p>
+<p>单机上混部商品查询（约 95% 流量）和商品交易（约 5% 流量），两者共享同一线程池、连接池和 JVM 堆。流量瞬时激增时，查询先占满线程，交易排队；GC 频率被拉高，交易 RT 抖动；连接池被查询的长耗时操作占住，交易就会拿不到连接</p>
+<p>结果就是占 95% 的可降级流量，决定了占 5% 的不可降级流量的可用性。水平扩展只是把这份混合负载复制到更多机器上，每台机器的 95%&#x2F;5% 结构和相互影响都没有变——数量解决不了边界问题</p>
+<p><strong>拆分收益</strong></p>
+<ol>
+<li><p>隔离风险：故障影响范围限制在单个服务内。前提是服务间的同步调用设置了超时和降级，否则下游故障仍会沿调用链传上来</p>
+</li>
+<li><p>灵活配置机器数量和配置：查询可以靠加实例、加只读副本直接扩容；交易的瓶颈在主库的事务和锁，加实例的收益有限，两者的扩容方式和比例不同</p>
+</li>
+<li><p>收敛资源依赖：查询可走只读副本、缓存、搜索引擎，交易才需要主库和支付通道，依赖面各自收敛</p>
+</li>
+<li><p>区分保障等级：SLA、监控粒度、告警、限流降级预案可以单独配置</p>
+</li>
+<li><p>迭代效率提升：独立部署，发布节奏和回归范围互不牵连</p>
+</li>
+</ol>
+<p><strong>拆分路径：先看耦合度</strong></p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261030230228189.png" alt="image-20261030230228189"></p>
+<p>低耦合：直接摘服务、建独立仓库；上线不走全量切换，在调用方与原服务之间加流量代理，按比例灰度切换，观察错误率和响应时间（RT），异常就调回原比例。如果新服务已经使用独立的库，调回流量不会让数据回到原状态，切换期间要做双写或准备好数据回迁方案</p>
+<p>高耦合：无法直接拆。理想路径先补回归测试和契约测试，再逐段剥离逻辑；现实路径是代码暂不动，先分仓库、各自独立迭代，让新需求把耦合点一点点自然分开，等到两边互不影响，再真正拆成服务。后者慢，但对线上的风险最低。代价是同一份代码要维护两份，修一个 Bug 要改两处；如果两边还共用一个库，资源隔离也只做了一半</p>
+<p>新系统在设计阶段就按业务边界划分模块、分开存放数据，可以省掉后面高耦合拆分的成本</p>
+<hr>
+<h2 id="单元化部署"><a href="#单元化部署" class="headerlink" title="单元化部署"></a>单元化部署</h2><p>水平扩展与垂直拆分在多数场景下已经够用，但当流量达到国民级（10w qps+）时仍然不够。流量大、链路长（30 次以上 RPC，跨机房甚至跨城）、数据种类多且量大，三者叠加，性能会急剧下滑，数据库也会先被压垮。 请求每多跨一次机房，RT 和失败率都会被放大；而水平扩展只是把长度相同的链路复制了更多份</p>
+<p><strong>单元结构</strong></p>
+<p>单元化的本质是按分片键（例如 user_id）把用户切成若干组，一组对应一个单元。单元是自包含的：同一批用户的流量、服务实例、数据和缓存，全部落在同一个机房内</p>
+<p>落到结构上，每个单元内部都是一套完整的服务链路，A 服务、B 服务、DB、cache 层层齐全，每层都配同机房的备机；单元之间唯一的差别是装载的数据不同。比如 user_id 尾号为 0 的用户落在上海机房的单元 0，由 A1 &#x2F; A11、B1 &#x2F; B11 这组机器和尾号 0 的库承载；尾号 1 的用户落在北京机房的单元 1，结构完全一样</p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261031154041759.png" alt="image-20261031154041759"></p>
+<p>这个结构自然带来三件事：调用从跨城变成同机房，数据被切成若干份、单库规模可控，单元本身也成了故障隔离与切流的单位，也就是一种重要的灾备手段。反过来看，如果只分机器不分数据，单元内的请求照样要跨机房取数，单元化也就失去了意义——所以单元化的重点在于数据与服务一起分区</p>
+<p><strong>数据拆分</strong></p>
+<p>数据拆分的典型做法是按 <code>user_id % 100</code> 把 <code>UserInfo</code> 拆成 <code>UserInfo_00</code> ~ <code>UserInfo_99</code>，这 100 张逻辑表再分配到少量物理库上。逻辑分片宜细，物理库可以少放几个：后续扩容时只需迁移逻辑分片，不用重新拆表</p>
+<p>麻烦的是不可分割的数据，比如全局字典、配置、全局序列、跨单元统计。这类数据只有两条路：要么抽成通用服务统一访问，代价是通用服务压力大、调用又回跨机房；要么做数据同步，各单元本地存一份，代价是一致性问题，能接受到什么程度取决于业务。判断标准其实就是这份数据能不能按分片键切开：能切就下放，不能切才只能在压力与一致性之间选一个</p>
+<p><strong>流量路由</strong></p>
+<p>流量控制上，单元之间逻辑隔离、物理连通，网络是通的，任何一跳不带单元标识就会导致请求发到别的单元去。每一步 RPC 都会重新 route，单元标识需要全链路透传；只在网关路由一次的话，下游 RPC 拿不到标识，就可能把请求发到其他单元。消息队列等异步链路同样要带上单元标识；请求进错单元时，由网关或 RPC 框架转发回正确的单元</p>
+<p><strong>迁移步骤</strong></p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261031215503959.png" alt="image-20261031215503959"></p>
+<p>迁移分四步：先单体单机房，再新旧并行（新单元先复用原 DB），然后缓存切流（切流量或全切），最后切换数据同步策略。写策略按风险递增，依次是单写旧、双写读旧、双写读新、单写新。顺序是固定的：先让新单元能跑，再切缓存流量，最后才动写入口，因为写是最难回滚的一环。双写阶段要持续对账，新旧数据一致后，才能进入单写新</p>
+<hr>
+<h1 id="读得慢有妙招"><a href="#读得慢有妙招" class="headerlink" title="读得慢有妙招"></a>读得慢有妙招</h1><h2 id="缓存的使用与常见问题"><a href="#缓存的使用与常见问题" class="headerlink" title="缓存的使用与常见问题"></a>缓存的使用与常见问题</h2><p><strong>缓存位置</strong></p>
+<p>缓存的位置不止“挡在 DB 前面”一种。按它接在链路的哪一层来分，共有四种：无缓存时，请求依次穿过接口层、业务层（计算层）、数据访问层，最后落到 DB；缓存接在数据访问层，缓存的是 DB 数据；接在业务层之后，缓存的是计算结果；接在接口层，缓存的是最终返回结果。越往上，省掉的重复计算越多，但键的设计越依赖入参组合，命中率越难保证，结果依赖的数据越多，数据一变，越难判断该删哪些缓存。缓存提效的本质是拿空间换时间，顺带换掉一部分计算和数据库资源消耗</p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261106191400856.png" alt="image-20261106191400856"></p>
+<p><strong>本地缓存与中心化缓存</strong></p>
+<p>按部署形态分，缓存又分为本地和中心化两种。本地缓存跟随进程，机器 A、机器 B 各存一份，读取时不需要经过网络；中心化缓存则抽成独立的缓存服务，供所有机器共享。本地缓存不走网络，读取最快，但容量受单机内存限制，各台机器的副本之间也会不一致；中心化缓存只有一份，所有机器看到的数据相同，代价是每次读取都有网络开销，缓存服务的稳定性也成了新的依赖</p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261107224123613.png" alt="image-20261107224123613"></p>
+<p><strong>缓存更新</strong></p>
+<p>第一类问题出在更新上。最直观的做法是读取时回填：读缓存，不命中就查 DB，再把结果写回缓存。问题在于只靠过期时间兜底，DB 改了缓存不会动，读到的是旧值，更新不及时</p>
+<p>改成写时更新，也就是写完 DB 立刻更新缓存，遇到并发就会乱序：请求 A 先写 DB、请求 B 后写 DB，但 B 先更新缓存、A 后更新缓存，缓存里最终留下的是 A 的旧值</p>
+<p>主流做法是 cache aside（写淘汰 + 读更新）：写请求只写 DB，然后删除缓存而不是更新缓存；读请求不命中再从 DB 加载回填。删比更新安全，因为它不参与“谁覆盖谁”的竞争，但仍不能保证强一致：读请求未命中后从 DB 读到旧值，在回填之前，写请求恰好写完库并删了缓存，旧值就会被回填进去，一直留到过期。所以缓存仍要设过期时间兜底；删缓存失败时要重试，常见做法是借助消息队列或订阅 binlog 异步删除；对一致性更敏感的场景，可以在写库后延迟再删一次</p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261107234147797.png" alt="image-20261107234147797"></p>
+<p><strong>缓存穿透</strong></p>
+<p>第二类问题是穿透：拿 DB 里根本不存在的 key 反复查询，缓存永远不命中，这部分请求全部穿过缓存打到 DB。正常情况下 90% 命中缓存、只有 10% 落到 DB，穿透时这个比例完全反转，DB 会因压力过大而故障</p>
+<p>两个解法：缓存空对象，查不到也把空结果写进缓存，需要配较短的过期时间，否则脏空值长期占位；布隆过滤器，在访问缓存前先判断 key 是否存在，不存在直接返回</p>
+<p>布隆过滤器能挡住穿透，代价是引入初始化、更新，以及不支持删除带来的复杂度；数据删了，过滤器里还在，只能靠重建，布隆过滤器判断为不存在的 key 一定不存在；判断为存在的 key 里有少量误判，这部分请求仍会落到 DB，误判率由位数组大小和哈希函数个数决定</p>
+<p><strong>缓存雪崩</strong></p>
+<p>第三类是缓存整体失效：缓存实例挂掉，或大批 key 因为写入时间接近而集中过期，命中率瞬间归零，全量流量压到 DB 上，这类情况统称缓存雪崩</p>
+<p>常见应对有四种：</p>
+<ul>
+<li><p>随机过期，给过期时间加随机量，把失效点打散</p>
+</li>
+<li><p>主动刷新，用周期性定时任务提前重建缓存，不等它失效</p>
+</li>
+<li><p>缓存分片，把缓存拆成集群，单节点故障只损失一部分 key</p>
+</li>
+<li><p>缓存高可用，比如 Redis 主从加哨兵，或者 Redis Cluster，节点故障时自动切换。Memcached 本身不带主从复制，多节点要靠客户端分片</p>
+</li>
+</ul>
+<p>这四种措施都挡不住时，还要在 DB 前做限流和降级，避免全量流量压垮数据库</p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261108153252359.png" alt="image-20261108153252359"></p>
+<p>还有一种局部情况叫缓存击穿：单个热点 key 过期的瞬间，大量请求同时回源。除了主动刷新，也可以在回源时加互斥锁，只放一个请求去查 DB，其余请求等它回填后再读缓存</p>
+<hr>
+<h2 id="读写分离"><a href="#读写分离" class="headerlink" title="读写分离"></a>读写分离</h2><p>单库的问题有三个：连接数是有限资源，业务机器一多就不够分；写入量大时索引维护频繁，每次写都要更新多棵 B+ 树；性能上限锁死在单机，加机器只能加在业务层，加不到库上。读写分离只分担读压力，写入和索引维护仍然全部落在主库上；写成为瓶颈时，要靠后面的分库分表来解决</p>
+<p>解决办法是把读和写拆到不同的库上：业务系统的写请求走主库，读请求走从库，主备之间做同步，通常是一主多备。好处很直接，读能力可以通过增加从库来扩展，但每多一个从库，主库就要多推一份 binlog，从库数量并不能无限增加。代价同样明确：主备同步有延迟，读从库可能读到旧数据</p>
+<p><strong>主从延迟的处理</strong></p>
+<p>延迟带来的不一致，处理方式有四种</p>
+<p>第一种是不处理，接受延迟窗口内读到旧值，适合日志、报表、后台列表这类没人盯着实时结果的场景。第二种是前端 hold，提交后等一小段时间再发读请求，只能覆盖用户自己刚触发的这次交互，其他客户端照样会读到旧值。第三种是按业务分库读，余额、支付、库存这类读错了要赔钱的场景读主库，其余读从库，代价是主库压力变大，而且哪些属于「要紧的读」需要持续维护。第四种是缓存路由，写主库时同时在缓存里写一个短期 key，读的时候先查这个 key：存在，说明数据可能还没同步，读主库；不存在，读从库</p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261108194508463.png" alt="image-20261108194508463"></p>
+<p>方案四之所以不推荐，是因为它把一致性判断塞进了缓存：缓存里的 key 变成“这笔数据可能还没同步到从库”的标记，多了一层需要维护的状态。超时设短了不起作用，设长了，读请求会在更长时间内都走主库，主库压力随之上升</p>
+<p>四种方案之外，还要监控主从延迟；延迟超过阈值时，把读请求临时切回主库</p>
+<hr>
+<h2 id="分片并行与结果聚合"><a href="#分片并行与结果聚合" class="headerlink" title="分片并行与结果聚合"></a>分片并行与结果聚合</h2><p>1 亿条交易数据里取金额最大的前 100 条。直觉是选排序算法、计算内存是否足够，但真正的突破口在资源维度：多核加多机</p>
+<p>做法是拆成 1000 份、每份 10w 条，分发给若干台机器，每台机器依次处理多个分片。每台机器只处理自己那份，用容量 100 的小顶堆取局部 topN，不需要全量排序；最后把 1000×100 个候选聚合起来再排一次，得到全局前 100。单机用小顶堆流式扫描本来就不需要全量排序，内存也只占常数级；分片换来的是多机多核并行，总耗时降到大约单片耗时加上聚合耗时</p>
+<p>这套动作就是数据分片、并行计算、结果聚合，MapReduce、ForkJoin、并行流都是同一个原型</p>
+<p>能拆的前提是局部结果能合并出全局结果：全局前 100 中的任意一条，在它所在的分片里一定也排在前 100，所以每片只交出局部前 100 不会漏数据。中位数就不满足这个条件，各片的中位数合并不出全局中位数；计算过程需要共享可变状态时，也不能直接这样拆</p>
+<p>分片数也不是越多越好。投递和聚合本身有开销，分片数一般按机器核数的若干倍来定，既能让每个核都有活干，也不至于让调度和聚合的开销盖过并行收益；机器继续加，聚合层和最慢的那一片就会变成新的瓶颈，总耗时由它们决定 遇到性能问题，先定位瓶颈；如果瓶颈是可拆分的计算量，再考虑并行。串行部分占比越高，加机器的收益越小</p>
+<hr>
+<h2 id="异步化设计"><a href="#异步化设计" class="headerlink" title="异步化设计"></a>异步化设计</h2><p>一条完整链路从 action1 到 action6，每步 10ms，串行跑完要 60ms。在这段时间里，处理请求的线程一直被占用着；QPS 一高，线程池就会被“等”消耗光：CPU 并不忙，线程都在等下游返回</p>
+<p>异步化的做法是把链路切成两段：前三个动作留在同步段，跑完立刻返回；后三个动作被放进异步执行，不再阻塞响应路径。同步段只要 30ms，RT 减半，请求线程池能承载的请求数也随之翻倍。后三个动作的 30ms 并没有消失，而是转到了异步线程池或消息消费者上；异步侧处理不过来，任务就会在队列里积压，所以系统整体的处理能力并没有翻倍</p>
+<p>代价是后半段脱离主流程。action4 到 action6 失败没有回滚，也不会反馈给调用方，只能靠补偿或核对来保证。异步任务放在哪里，决定了它会不会丢。放在进程内线程池里，进程重启或宕机时，还没执行的任务会直接丢失；投递到消息队列更可靠，但要处理业务数据已提交、消息却没发出去的情况，常见做法是本地消息表或事务消息。补偿要靠重试，重试可能造成重复执行，所以异步段的每个动作都要做到幂等。链路可观测性也变差：一次用户请求的痕迹散落在异步任务里。判断一段逻辑能不能拆出去，主要看两点：一是它失败时，用户能否不感知、业务能否晚一点知道；二是返回给用户的结果不依赖它的执行结果</p>
+<p>对于 QPS 高的功能，主流程只保留必须给用户结果的那部分。其余逻辑是否移出去，要和异步带来的成本一起权衡：链路追踪、重试、幂等、积压监控都需要额外投入</p>
+<hr>
+<h2 id="读性能的产品侧与常规优化"><a href="#读性能的产品侧与常规优化" class="headerlink" title="读性能的产品侧与常规优化"></a>读性能的产品侧与常规优化</h2><p>读性能不只靠技术侧优化。有一类问题从产品设计或调用方式上就能解决，思路是减少系统要处理的量，或者减少用户感知到的等待时间</p>
+<ul>
+<li><p>分页查询：从一次拉取全量结果改为分页，单次查询量和 RT 都会下降，代价是交互上多几次请求。深分页时，<code>LIMIT offset, n</code> 仍要扫描并丢弃前面 offset 行，越往后翻越慢，所以要改成基于主键或游标的分页，比如 <code>WHERE id &gt; 上一页最后一个 id</code></p>
+</li>
+<li><p>递进展示：先返回首屏或关键字段，非关键内容后补，让用户觉得页面更早加载完成。它缩短的是用户感知到的等待时间，系统的总处理量不一定变少</p>
+</li>
+<li><p>放宽准确性要求：能从强一致退到最终一致、从精确值退到近似值的地方，不必按精确结果计算。比如阅读数显示成「1 万+」、库存只显示「有货」或「无货」</p>
+</li>
+<li><p>高峰流量期间降级部分功能：关掉推荐、评论这类非核心能力，把资源让给主链路。降级开关和预案要提前准备好，高峰到来时直接切换</p>
+</li>
+<li><p>控制主动或被动重试：主动重试要限制次数并退避；被动重试要在入口做去重，挡掉重复请求，避免故障期间流量被放大；接口还要做到幂等，保证重复执行时结果正确</p>
+</li>
+</ul>
+<p>技术侧的读优化还剩几个常规手段：优化协议（二进制编码、连接复用、精简 header）、流量拦截（在 CDN 或网关把不该进后端的请求拦掉）、静态缓存（不变的资源与数据直接由缓存返回）、数据压缩（压缩响应体，省的是传输时间，代价是压缩和解压的 CPU 开销，响应体很小时收益有限）。这些手段的收益要看场景：静态资源走 CDN 缓存，单独使用就能挡掉大部分请求；协议优化和压缩单独看收益较小，叠加在同一条链路上才明显</p>
+<hr>
+<h1 id="写性能难提升"><a href="#写性能难提升" class="headerlink" title="写性能难提升"></a>写性能难提升</h1><h2 id="写与读的差异"><a href="#写与读的差异" class="headerlink" title="写与读的差异"></a>写与读的差异</h2><p>想要提升读性能，缓存、读写分离、并发、异步、产品侧减免，能用的手段不少。换到写操作，这套办法大半失效</p>
+<p>写性能指数据持久化操作的性能，瓶颈不在计算，而在于结果必须真正落到介质上，且不能出错</p>
+<p>丢写的代价远高于丢读：读失败重试一次就行，写丢了就是数据没了，所以已经向调用方确认成功的写，一条都不能丢。写也可以限流，或者先写进 MQ 削峰，但拒绝时要明确返回失败，不能像读那样返回兜底数据，假装处理过了。缓存对写的帮助也有限。读可以直接由内存返回，写最终必须持久化。数据库的做法是先改内存，再顺序写 redo log，并用组提交摊薄落盘开销；业务侧也能用批量合并、MQ 缓冲减少落盘次数。这些手段降低的是持久化的成本，并不能省掉这一步</p>
+<p>并发上还多一层限制：写往往要加锁保证互斥。读在 MVCC 下的快照读不加锁，<code>SELECT ... FOR UPDATE</code> 这类加锁读除外。锁的代价在于，同一份数据上的写只能排队执行。读能靠加副本横向扩，锁却让对同一份数据的写只能串行执行。再加上写容易造成资损、读一般不触及资金，写链路的容错空间比读小得多</p>
+<p>所以读的优化方向是少做、快返回；写则必须在不丢、不错、不重的前提下谈吞吐，后面的写侧方案都在这个约束下进行：有的把能并行的部分拆出来，有的通过批量合并和异步削峰来减少落盘次数</p>
+<hr>
+<h2 id="数据分片"><a href="#数据分片" class="headerlink" title="数据分片"></a>数据分片</h2><p>写侧最先能做的，是把单库拆开。数据分片对应扩展性里的 Z 轴（数据扩展），但作用不只是扩容</p>
+<p>做法是把机器 A、B、C 共用的单库拆成多个库，每次访问都按分片键找到对应的库</p>
+<p>按路由放在哪里，常见形态有三种：</p>
+<ul>
+<li><p>应用与库之间加一层数据服务，由它按分片键转发请求，应用侧不感知分片规则。代价是多一跳网络，数据服务自身也会成为瓶颈和单点，需要单独做高可用</p>
+</li>
+<li><p>路由下沉到应用侧的 client 组件，机器 A、B、C 各自带一份路由能力直连目标库，少一跳网络，代价是规则要在所有应用间保持一致，升级也得一起动</p>
+</li>
+<li><p>按机房整体分区：机房 1 放机器 A 和它的库，机房 2 放机器 B 和它的库，机房 3 同理，入口先按分片键把请求路由到数据所在的机房，应用只访问本机房的库。这和前面单元化部署是同一套思路</p>
+</li>
+</ul>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261113145856435.png" alt="image-20261113145856435">前两种的差别在于路由放在中间层还是客户端；第三种把路由提到入口，按机房整体分区。前两种解决的是单库写容量，第三种还能把故障限制在单个机房内，并消除跨机房调用——这也是分片不只是扩展手段的原因</p>
+<p>分片也有代价。跨分片的事务和查询变得麻烦，排序、分页、统计往往要汇总多个库的结果。用 <code>uid % 3</code> 取模时，库数一变，大部分数据都要换库，所以常先拆出较多的逻辑分片，再映射到少量物理库，扩容时只需迁移逻辑分片。分片键一般选查询条件里最常用、分布又比较均匀的字段，否则会出现热点库，或者大量查询需要扫遍所有分片</p>
+<hr>
+<h2 id="数据库选型"><a href="#数据库选型" class="headerlink" title="数据库选型"></a>数据库选型</h2><p>数据库指能够存储数据的软件或介质，cache、NoSQL、RDBMS、FS 都算，不限于关系型数据库。加上实时查询这个约束后，文件系统出局，候选收敛到 cache、NoSQL、RDBMS 三类；其中 cache 的持久化能力最弱，通常不单独作为数据的最终存储，差异集中在五个维度：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>cache（缓存）</th>
+<th>NoSQL（非关系型）</th>
+<th>RDBMS（关系型）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>可靠性</td>
+<td>中</td>
+<td>高</td>
+<td>高</td>
+</tr>
+<tr>
+<td>性能</td>
+<td>高</td>
+<td>中高</td>
+<td>低</td>
+</tr>
+<tr>
+<td>易扩展</td>
+<td>高</td>
+<td>高</td>
+<td>低</td>
+</tr>
+<tr>
+<td>事务</td>
+<td>低</td>
+<td>低</td>
+<td>高</td>
+</tr>
+<tr>
+<td>复杂查询</td>
+<td>低</td>
+<td>低</td>
+<td>高</td>
+</tr>
+</tbody></table>
+<p>性能和可靠性的差别主要来自存储介质：数据放在内存里，读写快，但容易丢；放在硬盘上，正好相反。易扩展性的差别主要来自数据模型：NoSQL 一般按 key 访问、不做跨节点 JOIN，天然适合分片；RDBMS 的跨分片事务和 JOIN 代价高，所以难扩展。事务和复杂查询的差别来自引擎设计：RDBMS 靠关系模型和 SQL 支持 JOIN 和聚合，靠日志、锁和 MVCC 保证 ACID。所以这张表不是三类产品的优劣排名，而是几组底层取舍在五个维度上的结果</p>
+<p>没有全能选项：cache 性能与扩展性最好，可靠性和事务最弱；RDBMS 的优势在事务和复杂查询，短板是性能和扩展性；NoSQL 居中，性能中高且易扩展。选型要确认的是业务必须守住哪几项，其余短板接受，而不是找一个各项都高的方案</p>
+<p>NoSQL 内部的差异也很大，KV、文档、列族、图数据库的适用场景各不相同，有的还支持有限的事务，选型时要按具体产品判断。实际项目里很少只用一种：常见做法是 RDBMS 做主存储，cache 扛热点读，搜索引擎负责全文检索和复杂筛选</p>
+<hr>
+<h2 id="乐观锁与悲观锁的取舍"><a href="#乐观锁与悲观锁的取舍" class="headerlink" title="乐观锁与悲观锁的取舍"></a>乐观锁与悲观锁的取舍</h2><p>乐观锁快，常被归因于版本控制、不阻塞线程；悲观锁慢，则常被归因于分布式锁或 DB 行锁会阻塞线程。更关键的差别在持锁时长：乐观锁方案只有一步，用 <code>UPDATE ... SET balance = balance - x WHERE balance &gt;= x</code> 同时完成判断和更新。如果判断依赖先读出来的旧值，就要加 version 字段，用 <code>WHERE version = 旧版本</code> 做比较；直接比较余额会有 ABA 问题；悲观锁把这两件事拆开了</p>
+<p>余额更新是最直观的对照。悲观锁方案要走锁余额条目、查询余额、判断旧余额、更新余额、释放锁五步；乐观锁方案只有一步，判断且更新。省掉的不是锁，而是持锁期间那几次查询和判断的时间</p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261113173714517.png" alt="image-20261113173714517"></p>
+<p>但是悲观锁依然不可避免。事务要求多表一致时，得有锁保护整段操作；频繁更新的场景下乐观锁失败率高，重试成本累积起来效率反而更低。两者不是优劣关系，是场景不同。乐观锁更新失败后通常重试几次，超过次数就返回失败，不无限重试</p>
+<p>锁策略的原则是：尽量使用乐观锁；必须用悲观锁时，控制锁的粒度。库存扣减是控制粒度的典型做法：把商品 A 的 10w 库存拆成 10 个 1w 的分片，用 Redis 记录各分片库存情况；请求先查一次分片库存，只锁对应分片，扣减后回写分片信息，一把锁变成十把锁</p>
+<p>分片方案有两个问题要处理。某个分片扣完后，请求要换一个分片重试；单笔数量大于任何一个分片的剩余时，即使总库存够，也要合并多个分片扣减，或者走单独的流程。Redis 里的分片信息只用于选分片，实际库存以 DB 为准</p>
+<hr>
+<h2 id="写入异步化与削峰"><a href="#写入异步化与削峰" class="headerlink" title="写入异步化与削峰"></a>写入异步化与削峰</h2><p>读侧的异步化是把非关键动作挪出主流程，写侧走得更远：把落库本身推迟到队列后面</p>
+<p>基本方案是业务服务处理完业务逻辑，向消息队列发一条消息，收到 MQ 的确认后就返回，写入服务按 1000qps 投递或拉取消息，再写 DB。上游 1w qps、下游 1000qps，中间那部分流量由队列削峰，写库压力不再跟着瞬时峰值走</p>
+<p>代价有两处。队列本身成了新的故障点，消息溢出、消息丢失会让这条写丢掉，消费过慢会让它迟到很久，前者直接违反“写不能丢”的约束。保障手段是消息持久化并同步复制到多个副本，生产者收到确认后才向用户返回，消费者写库成功后再提交消费位点。另一处是不一致：返回成功时 DB 还没落库，用户紧接着查会查不到刚提交的数据，“成功”这个语义并不成立</p>
+<p>优化方案针对的是第二处代价，也就是不一致：返回改成受理，不再承诺已落库；写请求进来，先写一条带过期时间的缓存，标记为写入中，再发消息；顺序反过来的话，消费者可能先写完 DB 并删掉缓存，之后缓存才写进去，「写入中」就会一直留到过期。用户查状态时先看缓存，缓存在就返回写入中；缓存不在，就以 DB 中的状态为准。写入服务写完 DB 后删除缓存。写入失败时，在 DB 中记一条失败状态，或者通知用户，不能只靠缓存过期来表达。状态从一句“成功”变成受理、写入中、完成或失败几个阶段，不一致窗口被显式暴露出来，而不是被掩盖掉</p>
+<p>另外，MQ 一般是至少投递一次，同一条消息可能被消费多次，写入服务要做到幂等；还要监控消费积压，积压时长接近缓存 TTL 时及时告警</p>
+<p>这类方案的前提是业务能接受最终一致，并且愿意提供一个可查询的状态；如果业务要求写完立刻读到结果，就只能留在同步链路里</p>
+<hr>
+<h2 id="写入合并"><a href="#写入合并" class="headerlink" title="写入合并"></a>写入合并</h2><p>异步化推迟的是写入时机，合并减少的是写入次数：把同一个账户的多笔写合成一次</p>
+<p>场景是一个账户、多笔入账、余额累加。逐条写时，每笔都要加锁、更新余额、释放锁；合并之后，几笔入账合成一次写库。快在两处：一是减少了加锁和释放锁的耗时，二是多笔更新合成对同一行的一次更新，落盘和日志的次数都减少了。代价是得先把请求 hold 住：先到的请求要等凑够一批，等待期间还得能拿到最终结果</p>
+<p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261218174703787.png" alt="image-20261218174703787"></p>
+<p>方案 1 是内存聚合：请求线程把请求塞进内存 queue，循环检测是否已执行；daemon 线程批量捞取请求写入 DB。这个方案实践价值低。进程一重启，内存里还没落库的那批请求就全丢了，违反了写不能丢的约束；多实例部署时，聚合又被拆散到不同机器上，结果查询也难做</p>
+<p>方案 2 是流水聚合，也就是热点商户的缓冲记账。接口服务只把每笔入账作为流水写入流水库，状态记为未入账，不碰账户余额。分布式调度服务定时触发写入服务，写入服务批量读取状态为未入账的流水，计算余额更新值，然后在同一个事务里更新账户余额，并把这批流水标为已入账。两步不在同一事务里的话，写入服务中途宕机或调度重试时，同一批流水会被重复累加</p>
+<p>这个方案的优势是写流水不争抢余额行，各笔入账之间互不等待；劣势是余额延迟更新。汇总间隔越长，每批合并的笔数越多，余额的延迟也越长，要按业务能接受的延迟来定。它只适合入账：出账要先校验余额，余额不是实时的就可能透支，所以出账仍要走实时扣减</p>
+<p>两个方案的差别在于聚合状态放在哪：放在内存里最轻，但不可靠；放在流水库里可追溯，但余额只能做到最终一致。两个方案的本质都是先攒一批再统一更新余额，用余额可见性的延迟换写入吞吐</p>
+<hr>
+<h2 id="日志缓冲写入"><a href="#日志缓冲写入" class="headerlink" title="日志缓冲写入"></a>日志缓冲写入</h2><p><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/image-20261218195357492.png" alt="image-20261218195357492"></p>
+<p>写入合并把多笔写合成一次，但每笔流水仍要写进 DB。这里再往前一步：写入时连流水都不进数据库，先写日志文件</p>
+<p>接口服务把请求按固定格式写成日志文件，格式固定、信息密度高，顺序追加比走一次 DB 写入轻得多，写入峰值先由日志文件承接。返回成功的前提是日志已经刷盘。只写进页缓存的话，机器宕机或断电就会丢数据；每笔都 fsync 又会抵消掉大部分收益，常见做法是按几毫秒或几百条统一刷一次盘，请求等这次刷盘完成后再返回。文件放在接口服务的本地盘上时，单盘损坏或机器下线也会丢数据，对可靠性要求高的场景，日志要写到有副本的存储上</p>
+<p>文件里的数据仍要导入 DB。日志按时间或大小滚动，当前文件关闭后，才交给拆分服务处理。逐条读、逐条写是最朴素的做法，慢在每条一次 I&#x2F;O 和事务开销。大文件入库通常用拆分加并行：拆分服务把超大文件拆成分片，分片文件先写到 OSS&#x2F;NAS，确认写完后，再向 queue 发一条分片消息；写入服务收到 queue 推送的消息，或者主动拉取到消息后，从 OSS&#x2F;NAS 读回对应分片，按 N 条一写批量入库</p>
+<p>代价是可见性要等文件滚动、拆分、投递、导入这一轮全部完成，所以只适合对账、流水、日志这类允许延迟可见的数据。文件与分片消息也都不能丢，丢了就得补跑。补跑和重复消费都会让同一批数据再写一次，所以导入必须幂等，比如每条记录带唯一流水号，入库时按流水号去重</p>
+<hr>
+<h2 id="可容忍丢失的内存写入"><a href="#可容忍丢失的内存写入" class="headerlink" title="可容忍丢失的内存写入"></a>可容忍丢失的内存写入</h2><p>前面说过缓存对写的帮助有限，这一节给这句话补个前提：当可靠性要求不需要 100% 时，写也能放进内存</p>
+<p>用内存而非硬盘交互，配合各种高可用方案，缓存的可靠性可以做得很高，但丢失窗口仍比数据库大。所以判断标准有两条：这份数据能不能接受丢一点，丢了之后能不能从明细里重新统计出来。典型场景是计数类：点赞数、播放数、弹幕数、在线人数。丢一部分计数不会造成资损，用不着为每次写都付一次同步落库的代价。丢多少取决于持久化配置：Redis 用 AOF、每秒刷盘时，宕机会丢最近约 1 秒的写入；主从切换时，还没同步到从库的写入也会丢；不开持久化的话，重启就全没了。所以计数还要定期刷回 DB，作为持久存储和恢复的依据。热点计数集中在同一个 key 上时，单个 Redis 节点会成为瓶颈，常见做法是把一个计数拆成多个 key 分别累加，读的时候再求和</p>
+<p>前面的写入异步化、写入合并、日志缓冲写入，都是把写推迟或合并。这一节的做法不同：它直接接受写可能丢这个前提，去掉的是每次写都要同步落库的那一步</p>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="http://yoursite.com">Simon</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="http://yoursite.com/2026/09/20/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/">http://yoursite.com/2026/09/20/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="http://yoursite.com" target="_blank">Simon 的书柜</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/">系统架构与设计</a><a class="post-meta__tags" href="/tags/%E9%AB%98%E5%B9%B6%E5%8F%91/">高并发</a><a class="post-meta__tags" href="/tags/%E9%AB%98%E5%8F%AF%E7%94%A8/">高可用</a><a class="post-meta__tags" href="/tags/%E6%9C%80%E4%BD%B3%E5%AE%9E%E8%B7%B5/">最佳实践</a><a class="post-meta__tags" href="/tags/%E7%BC%93%E5%AD%98/">缓存</a><a class="post-meta__tags" href="/tags/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/">学架构也可以很有趣</a></div><div class="post-share"><div class="social-share" data-image="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/preview.jpg" data-sites="facebook,x,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related full-width" href="/2026/09/08/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E4%BB%8E%E4%BB%A3%E7%A0%81%E7%BB%84%E7%BB%87%E5%88%B0%E9%A2%86%E5%9F%9F%E8%AE%BE%E8%AE%A1/" title="学架构也可以很有趣：从代码组织到领域设计"><img class="cover" src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E4%BB%8E%E4%BB%A3%E7%A0%81%E7%BB%84%E7%BB%87%E5%88%B0%E9%A2%86%E5%9F%9F%E8%AE%BE%E8%AE%A1/preview.jpg" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">学架构也可以很有趣：从代码组织到领域设计</div></div><div class="info-2"><div class="info-item-1">搭系统先搭架子反例与分析很多系统并不是一开始就难维护的。赶工迭代时，日志、校验、异常处理这些通用逻辑没有从业务里拆出去，每个接口各写一份。接口一多，任何一次统一调整都要逐个去改   某支持手机支付的 App 正在大改，新来的高层拍板要重做个人主页。老板找到开发同学小卷：  老板：新来的大领导要重做个人主页，你赶紧搞一下 小卷：有需求文档吗？ 老板：文档还没下来。先口头跟你说：要展示用户信息、当前余额、过往消费、最贵一次消费、消费总额。你先干起来，文档后面补 小卷：行，我先按这个做  业务催得急、文档滞后时，开发往往先凭口头需求把功能写出来。这时最顺手的写法，就是把所有逻辑塞进一个接口方法里   小卷按口头需求写了一个 getUserInfo 接口，把日志、校验、查库、计算、返回全部塞进一个方法里。整体结构大致如下： 123456789101112131415161718192021222324252627282930313233343536373839404142434445464748@RestControllerpublic class UserInfoController ...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/2026/09/08/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E4%BB%8E%E4%BB%A3%E7%A0%81%E7%BB%84%E7%BB%87%E5%88%B0%E9%A2%86%E5%9F%9F%E8%AE%BE%E8%AE%A1/" title="学架构也可以很有趣：从代码组织到领域设计"><img class="cover" src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E4%BB%8E%E4%BB%A3%E7%A0%81%E7%BB%84%E7%BB%87%E5%88%B0%E9%A2%86%E5%9F%9F%E8%AE%BE%E8%AE%A1/preview.jpg" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-09-08</div><div class="info-item-2">学架构也可以很有趣：从代码组织到领域设计</div></div><div class="info-2"><div class="info-item-1">搭系统先搭架子反例与分析很多系统并不是一开始就难维护的。赶工迭代时，日志、校验、异常处理这些通用逻辑没有从业务里拆出去，每个接口各写一份。接口一多，任何一次统一调整都要逐个去改   某支持手机支付的 App 正在大改，新来的高层拍板要重做个人主页。老板找到开发同学小卷：  老板：新来的大领导要重做个人主页，你赶紧搞一下 小卷：有需求文档吗？ 老板：文档还没下来。先口头跟你说：要展示用户信息、当前余额、过往消费、最贵一次消费、消费总额。你先干起来，文档后面补 小卷：行，我先按这个做  业务催得急、文档滞后时，开发往往先凭口头需求把功能写出来。这时最顺手的写法，就是把所有逻辑塞进一个接口方法里   小卷按口头需求写了一个 getUserInfo 接口，把日志、校验、查库、计算、返回全部塞进一个方法里。整体结构大致如下： 123456789101112131415161718192021222324252627282930313233343536373839404142434445464748@RestControllerpublic class UserInfoController ...</div></div></div></a><a class="pagination-related" href="/2024/04/23/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AE%9E%E6%88%98%E6%A1%88%E4%BE%8B/%E7%A7%92%E6%9D%80%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/" title="秒杀系统的架构与设计"><img class="cover" src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AE%9E%E6%88%98%E6%A1%88%E4%BE%8B/%E7%A7%92%E6%9D%80%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/preview.jpg" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2024-04-23</div><div class="info-item-2">秒杀系统的架构与设计</div></div><div class="info-2"><div class="info-item-1">目标与挑战秒杀系统的目标与挑战对于 C 端用户来说，最重要的目标就是页面流畅不卡顿，不出现白屏，接口要稳定，数据要准确 对于 B 端用户来说，最重要的目标就是数据准确，资金安全，价格隔离和渠道隔离 对于平台来说，最重要的目标就是保证 B 端和 C 端目标落地，并做到业务隔离和数据隔离   秒杀系统面临的挑战有  巨大的瞬时流量 热点数据，可能达到几十万甚至上百万，Redis 都扛不住 库存超卖 恶意刷单流量   秒杀系统大流量的应对之道分离之道  资源分离，主要是前后端资源分离，前端资源可以通过 CDN 加速 接口分离，秒杀接口与其它接口分离，高频访问接口与低频访问接口分离 数据分离，秒杀数据与其它数据分离，动态数据与静态数据分离 业务分离，秒杀业务与其它业务进行分离 系统分离，在系统分离层面，一般会将详情页系统、结算页系统、购物车系统和订单系统系统进行分离，并且会申请单独的域名和负载均衡器等，并会对相应的微服务集群进行分组隔离 流量分离，秒杀系统与其它系统的流量进行分离    限流之道  提前预约秒杀，通过将抢购的用户控制在预约人数之中，在一定程度上大大减少秒杀的峰值流量，对秒...</div></div></div></a><a class="pagination-related" href="/2020/09/26/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AE%9E%E6%88%98%E6%A1%88%E4%BE%8B/%E7%94%B5%E5%95%86%E7%B3%BB%E7%BB%9F%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98/" title="电商系统常见问题"><img class="cover" src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AE%9E%E6%88%98%E6%A1%88%E4%BE%8B/%E7%94%B5%E5%95%86%E7%B3%BB%E7%BB%9F%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98/preview.jpg" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2020-09-26</div><div class="info-item-2">电商系统常见问题</div></div><div class="info-2"><div class="info-item-1">如何避免重复下单无论是用户重复点击、网络重传还是一些框架的自动重试功能，都会导致用户重复下单。而要避免用户重复下单，最简单的方式就是保证订单服务接口的幂等性，即在下单的时候传入一个订单号，如果这个订单号已经存在的话，就返回当前订单信息、返回异常信息或者不做处理  电商系统如何存储数据在数据量较少的时候，直接使用传统数据库存储即可，但是数据量变大，数据信息变得复杂的时候，就需要针对不同的数据特点采取不同的存储方式  商品的基本信息存储在传统数据库即可，对于一些读多写少的数据，还可以加上缓存 对于字段不固定的数据，比如商品参数，可以使用 MongoDB 来存储 图片和视频存储在对象存储中，数据库中只用存储对应的路径或 id 即可 将变动较小的页面静态化，并使用 CDN 加速   购物车数据应该怎么存储一个常见的购物车表一般主要有 4 个字段，购物车 id，商品 id，商品数量，是否选中 如果字段比较固定的话，可以将购物车信息存在 Redis 中，牺牲一点安全性带来性能的大幅提升（Redis 数据可能会丢失）。但是考虑到业务的变化，以及 Redis 不支持事务等操作，而且有些商品的购物...</div></div></div></a><a class="pagination-related" href="/2020/09/04/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AE%9E%E6%88%98%E6%A1%88%E4%BE%8B/%E5%A6%82%E4%BD%95%E8%AE%BE%E8%AE%A1%E4%B8%80%E4%B8%AA%E7%A7%92%E6%9D%80%E7%B3%BB%E7%BB%9F/" title="如何设计一个秒杀系统"><img class="cover" src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AE%9E%E6%88%98%E6%A1%88%E4%BE%8B/%E5%A6%82%E4%BD%95%E8%AE%BE%E8%AE%A1%E4%B8%80%E4%B8%AA%E7%A7%92%E6%9D%80%E7%B3%BB%E7%BB%9F/preview.jpg" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2020-09-04</div><div class="info-item-2">如何设计一个秒杀系统</div></div><div class="info-2"><div class="info-item-1">秒杀系统的架构原则 数据尽量少 这个数据既包括请求和响应的数据，也包括数据库中的数据。减少请求和响应数据可减少网络传输过程中的是时间，也缓解了 CPU 序列化和反序列化的压力，减少数据库中的数据则可以避免查询时间过长  请求数尽量少 减少请求数可缩减建立和断开 Socket 连接的时间消耗，比如请求多个静态资源可以只有一个请求，然后用逗号分隔开，但这就需要服务器解析的时候做一些自定义的处理  路径尽量短 路径指的是从客户端发出请求到服务端响应这个链路中的所有节点  依赖尽量少 依赖指的是完成一次用户请求所必须依赖的服务或系统  不要有单点    热点的处理什么是热点热点分为热点操作和热点数据。热点请求即用户操作较多的请求，比如支付系统中的下单支付操作，APP 的首页查询操作等，而热点数据就是用户的热点请求对应的数据 热点数据又分为静态热点数据和动态热点数据。静态热点数据就是可以提前预知的热点数据，比如定时秒杀的商品，动态热点数据则是无法被提前预知的热点数据，比如微博热搜，爆款商品等等 静态热点数据的定位比较简单，因为它是可提前预知的。与之相反，动态热点数据的定位则难了不少，需要根...</div></div></div></a><a class="pagination-related" href="/2021/04/21/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%A0%B8%E5%BF%83%E6%8A%80%E6%9C%AF%E4%B8%8E%E6%96%B9%E6%A1%88/%E5%A6%82%E4%BD%95%E6%9E%84%E5%BB%BA%E4%B8%80%E4%B8%AA%E4%BC%98%E9%9B%85%E7%9A%84%20Restful%20Response/" title="如何构建一个优雅的 Restful Response"><img class="cover" src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%A0%B8%E5%BF%83%E6%8A%80%E6%9C%AF%E4%B8%8E%E6%96%B9%E6%A1%88/%E5%A6%82%E4%BD%95%E6%9E%84%E5%BB%BA%E4%B8%80%E4%B8%AA%E4%BC%98%E9%9B%85%E7%9A%84%20Restful%20Response/F100009910.jpg" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2021-04-21</div><div class="info-item-2">如何构建一个优雅的 Restful Response</div></div><div class="info-2"><div class="info-item-1">JSON Response现在的代码开发中，大都是使用 JSON 来返回响应数据，要实现这个，只需要添加 @RestController 即可 12345678910111213@RestController@RequestMapping(&quot;/product&quot;)public class ProductInfoController &#123;    @Autowired    ProductInfoService productInfoService;    @GetMapping(&quot;/findById&quot;)    public ProductInfoVo findById(Integer id) &#123;        ...    &#125;&#125;     统一状态码返回格式在添加了 @RestController 注解之后，我们返回的响应数据是这样的 1234567&#123;  &quot;productId&quot;: 1,  &quot;productName&quot;: &quot;泡脚&quot;,  &quo...</div></div></div></a></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E5%B7%A5%E5%85%B7/%E5%8D%9A%E5%AE%A2/%E5%8D%9A%E5%AE%A2%E5%9B%BE%E7%89%87/v2-bd12bc8dfb61abe313ad48b907c5da94_720w.webp" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">Simon</div><div class="author-info-description">攀登亦是风景</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">75</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">80</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">11</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/xxxxxx"><i class="fab fa-github"></i><span>Follow Me</span></a><div class="card-info-social-icons"><a class="social-icon" href="https://github.com/CK-shadow" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="mailto:ck1996shadow@163.com" target="_blank" title="Email"><i class="fas fa-envelope-open-text"></i></a></div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#%E6%B2%A1%E6%9C%89%E6%89%9B%E4%B8%8D%E4%BD%8F%E7%9A%84%E6%B5%81%E9%87%8F"><span class="toc-number">1.</span> <span class="toc-text">没有扛不住的流量</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8D%95%E4%BD%93%E6%9E%B6%E6%9E%84%E7%9A%84%E6%B5%81%E9%87%8F%E7%93%B6%E9%A2%88"><span class="toc-number">1.1.</span> <span class="toc-text">单体架构的流量瓶颈</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%BA%94%E5%AF%B9%E6%80%9D%E8%B7%AF%EF%BC%9A%E6%8C%A1%E4%B8%8E%E6%89%9B"><span class="toc-number">1.2.</span> <span class="toc-text">应对思路：挡与扛</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%B0%B4%E5%B9%B3%E6%89%A9%E5%B1%95"><span class="toc-number">1.3.</span> <span class="toc-text">水平扩展</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9E%82%E7%9B%B4%E6%8B%86%E5%88%86"><span class="toc-number">1.4.</span> <span class="toc-text">垂直拆分</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8D%95%E5%85%83%E5%8C%96%E9%83%A8%E7%BD%B2"><span class="toc-number">1.5.</span> <span class="toc-text">单元化部署</span></a></li></ol></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E8%AF%BB%E5%BE%97%E6%85%A2%E6%9C%89%E5%A6%99%E6%8B%9B"><span class="toc-number">2.</span> <span class="toc-text">读得慢有妙招</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BC%93%E5%AD%98%E7%9A%84%E4%BD%BF%E7%94%A8%E4%B8%8E%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98"><span class="toc-number">2.1.</span> <span class="toc-text">缓存的使用与常见问题</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%AF%BB%E5%86%99%E5%88%86%E7%A6%BB"><span class="toc-number">2.2.</span> <span class="toc-text">读写分离</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%88%86%E7%89%87%E5%B9%B6%E8%A1%8C%E4%B8%8E%E7%BB%93%E6%9E%9C%E8%81%9A%E5%90%88"><span class="toc-number">2.3.</span> <span class="toc-text">分片并行与结果聚合</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%BC%82%E6%AD%A5%E5%8C%96%E8%AE%BE%E8%AE%A1"><span class="toc-number">2.4.</span> <span class="toc-text">异步化设计</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%AF%BB%E6%80%A7%E8%83%BD%E7%9A%84%E4%BA%A7%E5%93%81%E4%BE%A7%E4%B8%8E%E5%B8%B8%E8%A7%84%E4%BC%98%E5%8C%96"><span class="toc-number">2.5.</span> <span class="toc-text">读性能的产品侧与常规优化</span></a></li></ol></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E5%86%99%E6%80%A7%E8%83%BD%E9%9A%BE%E6%8F%90%E5%8D%87"><span class="toc-number">3.</span> <span class="toc-text">写性能难提升</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%86%99%E4%B8%8E%E8%AF%BB%E7%9A%84%E5%B7%AE%E5%BC%82"><span class="toc-number">3.1.</span> <span class="toc-text">写与读的差异</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%95%B0%E6%8D%AE%E5%88%86%E7%89%87"><span class="toc-number">3.2.</span> <span class="toc-text">数据分片</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%95%B0%E6%8D%AE%E5%BA%93%E9%80%89%E5%9E%8B"><span class="toc-number">3.3.</span> <span class="toc-text">数据库选型</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B9%90%E8%A7%82%E9%94%81%E4%B8%8E%E6%82%B2%E8%A7%82%E9%94%81%E7%9A%84%E5%8F%96%E8%88%8D"><span class="toc-number">3.4.</span> <span class="toc-text">乐观锁与悲观锁的取舍</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%86%99%E5%85%A5%E5%BC%82%E6%AD%A5%E5%8C%96%E4%B8%8E%E5%89%8A%E5%B3%B0"><span class="toc-number">3.5.</span> <span class="toc-text">写入异步化与削峰</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%86%99%E5%85%A5%E5%90%88%E5%B9%B6"><span class="toc-number">3.6.</span> <span class="toc-text">写入合并</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%97%A5%E5%BF%97%E7%BC%93%E5%86%B2%E5%86%99%E5%85%A5"><span class="toc-number">3.7.</span> <span class="toc-text">日志缓冲写入</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8F%AF%E5%AE%B9%E5%BF%8D%E4%B8%A2%E5%A4%B1%E7%9A%84%E5%86%85%E5%AD%98%E5%86%99%E5%85%A5"><span class="toc-number">3.8.</span> <span class="toc-text">可容忍丢失的内存写入</span></a></li></ol></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/09/20/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/" title="学架构也可以很有趣：扛流量与提性能"><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/preview.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="学架构也可以很有趣：扛流量与提性能"/></a><div class="content"><a class="title" href="/2026/09/20/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E6%89%9B%E6%B5%81%E9%87%8F%E4%B8%8E%E6%8F%90%E6%80%A7%E8%83%BD/" title="学架构也可以很有趣：扛流量与提性能">学架构也可以很有趣：扛流量与提性能</a><time datetime="2026-09-19T16:10:58.000Z" title="发表于 2026-09-20 00:10:58">2026-09-20</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/09/08/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E4%BB%8E%E4%BB%A3%E7%A0%81%E7%BB%84%E7%BB%87%E5%88%B0%E9%A2%86%E5%9F%9F%E8%AE%BE%E8%AE%A1/" title="学架构也可以很有趣：从代码组织到领域设计"><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E4%BB%8E%E4%BB%A3%E7%A0%81%E7%BB%84%E7%BB%87%E5%88%B0%E9%A2%86%E5%9F%9F%E8%AE%BE%E8%AE%A1/preview.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="学架构也可以很有趣：从代码组织到领域设计"/></a><div class="content"><a class="title" href="/2026/09/08/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%AE%BE%E8%AE%A1/%E6%9E%B6%E6%9E%84%E5%AD%A6%E4%B9%A0%E4%B8%8E%E8%B5%84%E6%BA%90/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3/%E5%AD%A6%E6%9E%B6%E6%9E%84%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E6%9C%89%E8%B6%A3%EF%BC%9A%E4%BB%8E%E4%BB%A3%E7%A0%81%E7%BB%84%E7%BB%87%E5%88%B0%E9%A2%86%E5%9F%9F%E8%AE%BE%E8%AE%A1/" title="学架构也可以很有趣：从代码组织到领域设计">学架构也可以很有趣：从代码组织到领域设计</a><time datetime="2026-09-08T15:40:32.000Z" title="发表于 2026-09-08 23:40:32">2026-09-08</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/08/16/%E6%95%B0%E6%8D%AE%E5%BA%93%E4%B8%8E%E5%AD%98%E5%82%A8/MySQL/MySQL%20%E6%80%A7%E8%83%BD%E8%B0%83%E4%BC%98/" title="MySQL 性能调优"><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/%E6%95%B0%E6%8D%AE%E5%BA%93%E4%B8%8E%E5%AD%98%E5%82%A8/MySQL/MySQL%20%E6%80%A7%E8%83%BD%E8%B0%83%E4%BC%98/preview.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MySQL 性能调优"/></a><div class="content"><a class="title" href="/2026/08/16/%E6%95%B0%E6%8D%AE%E5%BA%93%E4%B8%8E%E5%AD%98%E5%82%A8/MySQL/MySQL%20%E6%80%A7%E8%83%BD%E8%B0%83%E4%BC%98/" title="MySQL 性能调优">MySQL 性能调优</a><time datetime="2026-08-15T19:36:52.000Z" title="发表于 2026-08-16 03:36:52">2026-08-16</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/07/26/AI/AI%20%E5%9F%BA%E7%A1%80/%E6%A8%A1%E5%9E%8B%E5%92%8C%E4%BB%93%E5%BA%93%E4%B9%8B%E9%97%B4%E7%9A%84%20Harness/" title="模型和仓库之间的 Harness"><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/AI/AI%20%E5%9F%BA%E7%A1%80/%E6%A8%A1%E5%9E%8B%E5%92%8C%E4%BB%93%E5%BA%93%E4%B9%8B%E9%97%B4%E7%9A%84%20Harness/preview.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="模型和仓库之间的 Harness"/></a><div class="content"><a class="title" href="/2026/07/26/AI/AI%20%E5%9F%BA%E7%A1%80/%E6%A8%A1%E5%9E%8B%E5%92%8C%E4%BB%93%E5%BA%93%E4%B9%8B%E9%97%B4%E7%9A%84%20Harness/" title="模型和仓库之间的 Harness">模型和仓库之间的 Harness</a><time datetime="2026-07-26T02:06:28.000Z" title="发表于 2026-07-26 10:06:28">2026-07-26</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/07/09/AI/AI%20%E5%9F%BA%E7%A1%80/%E4%B8%8A%E4%B8%8B%E6%96%87%E5%B7%A5%E7%A8%8B/" title="上下文工程"><img src="https://simon-blog-bucket.oss-cn-shanghai.aliyuncs.com/AI/AI%20%E5%9F%BA%E7%A1%80/%E4%B8%8A%E4%B8%8B%E6%96%87%E5%B7%A5%E7%A8%8B/preview.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="上下文工程"/></a><div class="content"><a class="title" href="/2026/07/09/AI/AI%20%E5%9F%BA%E7%A1%80/%E4%B8%8A%E4%B8%8B%E6%96%87%E5%B7%A5%E7%A8%8B/" title="上下文工程">上下文工程</a><time datetime="2026-07-09T11:50:52.000Z" title="发表于 2026-07-09 19:50:52">2026-07-09</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2025 - 2026 By Simon</span><span class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo 7.2.0</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly 5.5.5</a></span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=5.5.5"></script><script src="/js/main.js?v=5.5.5"></script><div class="js-pjax"></div><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script></div></body></html>
